@@ -1,5 +1,102 @@
 import { useState } from 'react';
+import confetti from 'canvas-confetti';
 import { InlineLoader } from '../ui/Loader';
+
+const FIREWORK_PALETTES = [
+  ['#FFD700', '#FF8C00', '#FFA500'],
+  ['#FF6B6B', '#FF0000', '#FF6347'],
+  ['#4ECDC4', '#00CED1', '#20B2AA'],
+  ['#A855F7', '#9B59B6', '#DA70D6'],
+  ['#22C55E', '#00FF7F', '#ADFF2F'],
+  ['#60A5FA', '#1E90FF', '#87CEEB'],
+];
+
+function fireRocket(x, delay) {
+  const palette    = FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
+  const explodeY   = 0.08 + Math.random() * 0.30;   // altura donde explota
+  const travelTime = 550 + Math.random() * 350;       // ms subiendo
+
+  setTimeout(() => {
+    // 1. Estela del cohete subiendo (pocas partículas, spread muy cerrado, recto hacia arriba)
+    confetti({
+      particleCount: 6,
+      angle: 90,
+      spread: 5,
+      origin: { x, y: 0.98 },
+      colors: ['#ffffff', '#ffffaa', palette[0]],
+      startVelocity: 70,
+      ticks: 60,
+      gravity: 1,
+      scalar: 0.7,
+      shapes: ['circle'],
+    });
+
+    // 2. Explosión en el punto más alto
+    setTimeout(() => {
+      confetti({
+        particleCount: 80,
+        startVelocity: 28,
+        spread: 360,
+        origin: { x, y: explodeY },
+        colors: palette,
+        ticks: 220,
+        gravity: 0.75,
+        scalar: 1.1,
+        shapes: ['circle', 'square'],
+      });
+      // Destellos blancos de la explosión
+      confetti({
+        particleCount: 25,
+        startVelocity: 14,
+        spread: 360,
+        origin: { x, y: explodeY },
+        colors: ['#ffffff', '#fffacd'],
+        ticks: 160,
+        gravity: 0.5,
+        scalar: 0.6,
+        shapes: ['circle'],
+      });
+    }, travelTime);
+  }, delay);
+}
+
+function launchCelebration() {
+  // Cohetes desde distintas posiciones y tiempos
+  fireRocket(0.20,    0);
+  fireRocket(0.50,  180);
+  fireRocket(0.80,  360);
+  fireRocket(0.35,  700);
+  fireRocket(0.65,  880);
+  fireRocket(0.10, 1300);
+  fireRocket(0.90, 1450);
+  fireRocket(0.50, 1800);
+
+  // Emojis festivos volando al revelar
+  const party  = confetti.shapeFromText({ text: '🎉', scalar: 2 });
+  const trophy = confetti.shapeFromText({ text: '🏆', scalar: 2 });
+  const star   = confetti.shapeFromText({ text: '⭐', scalar: 2 });
+  confetti({
+    particleCount: 25,
+    spread: 80,
+    origin: { x: 0.5, y: 0.88 },
+    shapes: [party, trophy, star],
+    scalar: 2,
+    startVelocity: 30,
+    gravity: 0.65,
+  });
+
+  // Pica-pica final cuando ya explotaron todos los cohetes
+  setTimeout(() => {
+    confetti({
+      particleCount: 100,
+      spread: 130,
+      origin: { x: 0.5, y: 0.65 },
+      startVelocity: 15,
+      gravity: 1.1,
+      colors: ['#FFD700', '#FF6B6B', '#4ECDC4', '#A855F7', '#22C55E', '#F97316'],
+    });
+  }, 2200);
+}
 
 const MEDAL = ['#F59E0B', '#94A3B8', '#C27B3A'];
 const MEDAL_LABEL = ['1°', '2°', '3°'];
@@ -40,7 +137,10 @@ export default function ResolutionTimeChart({ resolutionDev, resolutionArea, loa
 
         {/* Botón revelar / ocultar */}
         <button
-          onClick={() => setBlurred(b => !b)}
+          onClick={() => {
+            if (blurred) { setBlurred(false); launchCelebration(); }
+            else setBlurred(true);
+          }}
           title={blurred ? 'Revelar resultados' : 'Ocultar resultados'}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all
             ${blurred

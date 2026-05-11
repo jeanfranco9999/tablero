@@ -17,6 +17,7 @@ import BugsComparisonSection from './components/charts/BugsComparisonSection';
 import BugClassificationChart from './components/charts/BugClassificationChart';
 import RecurringBugsChart from './components/charts/RecurringBugsChart';
 import ResolutionTimeChart from './components/charts/ResolutionTimeChart';
+import DetectionRateChart from './components/charts/DetectionRateChart';
 
 export default function App() {
   const [dark, setDark] = useState(true);
@@ -350,9 +351,20 @@ export default function App() {
               project={config.project}
             />
 
-            {/* 5. Clasificación de bugs actuales */}
+            {/* 5. Tasa de detección por producto */}
             <Card dark={dark} lastUpdated={lastUpdated}
-              className="xl:col-span-2"
+              title="Tasa de Detección de Bugs por Producto"
+              subtitle={`Bugs encontrados / TC ejecutados — ${waveLabel}`}>
+              <DetectionRateChart
+                testResultsByArea={filteredTestResultsByArea}
+                bugs={filteredCurrentBugs}
+                loading={loading}
+                dark={dark}
+              />
+            </Card>
+
+            {/* 6. Clasificación de bugs actuales */}
+            <Card dark={dark} lastUpdated={lastUpdated}
               title="Estado de Bugs por Producto"
               subtitle={`New · Active · Resolved · Closed — ${waveLabel}`}>
               <BugClassificationChart
