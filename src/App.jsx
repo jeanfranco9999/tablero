@@ -338,7 +338,30 @@ export default function App() {
               />
             </Card>
 
-            {/* 3 & 4. Bugs: iteración anterior vs seleccionadas */}
+            {/* 3. Tasa de detección por producto */}
+            <Card dark={dark} lastUpdated={lastUpdated}
+              title="Tasa de Detección de Bugs por Producto"
+              subtitle={`Bugs encontrados / TC ejecutados — ${waveLabel}`}>
+              <DetectionRateChart
+                testResultsByArea={filteredTestResultsByArea}
+                bugs={filteredCurrentBugs}
+                loading={loading}
+                dark={dark}
+              />
+            </Card>
+
+            {/* 4. Clasificación de bugs actuales */}
+            <Card dark={dark} lastUpdated={lastUpdated}
+              title="Estado de Bugs por Producto"
+              subtitle={`New · Active · Resolved · Closed — ${waveLabel}`}>
+              <BugClassificationChart
+                bugs={filteredCurrentBugs}
+                loading={loading}
+                dark={dark}
+              />
+            </Card>
+
+            {/* 5 & 6. Bugs: wave anterior vs actual */}
             <BugsComparisonSection
               currentBugs={filteredCurrentBugs}
               previousBugs={filteredPreviousBugs}
@@ -351,30 +374,7 @@ export default function App() {
               project={config.project}
             />
 
-            {/* 5. Tasa de detección por producto */}
-            <Card dark={dark} lastUpdated={lastUpdated}
-              title="Tasa de Detección de Bugs por Producto"
-              subtitle={`Bugs encontrados / TC ejecutados — ${waveLabel}`}>
-              <DetectionRateChart
-                testResultsByArea={filteredTestResultsByArea}
-                bugs={filteredCurrentBugs}
-                loading={loading}
-                dark={dark}
-              />
-            </Card>
-
-            {/* 6. Clasificación de bugs actuales */}
-            <Card dark={dark} lastUpdated={lastUpdated}
-              title="Estado de Bugs por Producto"
-              subtitle={`New · Active · Resolved · Closed — ${waveLabel}`}>
-              <BugClassificationChart
-                bugs={filteredCurrentBugs}
-                loading={loading}
-                dark={dark}
-              />
-            </Card>
-
-            {/* 6. Progresión de bugs por wave */}
+            {/* 7. Progresión de bugs por wave */}
             <Card dark={dark} lastUpdated={lastUpdated}
               className="xl:col-span-2"
               title="Progresión de Bugs por Wave"

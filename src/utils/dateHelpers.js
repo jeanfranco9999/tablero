@@ -58,18 +58,16 @@ function severityWeight(severity) {
   return Math.max(1, 5 - n); // 1-Critical→4, 2-High→3, 3-Medium→2, 4-Low→1
 }
 
-// Score de eficiencia: puntos ponderados por severidad / horas totales
-// Premia resolver bugs complejos y severos en poco tiempo
+// Score de eficiencia: promedio de (peso × puntos / horas) por bug individual
+// Evita penalizar a quien resuelve más bugs al no acumular horas en el denominador
 function calcScore(items) {
-  const valid = items.filter(i => i.hours !== null);
+  const valid = items.filter(i => i.hours !== null && i.hours > 0);
   if (valid.length === 0) return 0;
-  const totalPoints = valid.reduce((sum, i) => {
-    return sum + severityWeight(i.severity) * Math.max(i.devTime || 0, 1);
-  }, 0);
-  const totalHours = valid.reduce((sum, i) => sum + i.hours, 0);
-  return totalHours > 0
-    ? Math.round((totalPoints / totalHours) * 10) / 10
-    : totalPoints; // cerrado en 0h → eficiencia máxima
+  const scores = valid.map(i =>
+    (severityWeight(i.severity) * Math.max(i.devTime || 0, 1)) / i.hours
+  );
+  const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
+  return Math.round(avg * 10) / 10;
 }
 
 // Agrupa bugs por desarrollador y calcula estadísticas + score de eficiencia
@@ -97,26 +95,37 @@ export function resolutionByDeveloper(bugs) {
 }
 
 // Agrupa bugs por area path y calcula estadísticas + score de eficiencia
+// Score del producto = promedio de los scores individuales de cada desarrollador en ese producto
 export function resolutionByAreaPath(bugs) {
   const areaMap = {};
   for (const bug of bugs) {
-    const area     = bug.fields['System.AreaPath'] || 'Sin área';
-    const label    = area.split('\\').pop();
-    const created  = bug.fields['System.CreatedDate'];
-    const closed   = resolvedOrClosed(bug);
-    const hours    = workingHoursBetween(created, closed);
+    const area    = bug.fields['System.AreaPath'] || 'Sin área';
+    const label   = area.split('\\').pop();
+    const dev     = bug.fields['System.AssignedTo']?.displayName || 'Sin asignar';
+    const created = bug.fields['System.CreatedDate'];
+    const closed  = resolvedOrClosed(bug);
+    const hours   = workingHoursBetween(created, closed);
     const severity = bug.fields['Microsoft.VSTS.Common.Severity'];
     const devTime  = bug.fields['Custom.Pointsforbugfixedinstory'] ?? 0;
 
-    if (!areaMap[label]) areaMap[label] = [];
-    areaMap[label].push({ hours, severity, devTime });
+    if (!areaMap[label]) areaMap[label] = {};
+    if (!areaMap[label][dev]) areaMap[label][dev] = [];
+    areaMap[label][dev].push({ hours, severity, devTime });
   }
 
-  return Object.entries(areaMap).map(([label, items]) => ({
-    label,
-    ...resolutionStats(items.map(i => i.hours)),
-    score: calcScore(items),
-  }))
+  return Object.entries(areaMap).map(([label, devMap]) => {
+    const allItems   = Object.values(devMap).flat();
+    const devScores  = Object.values(devMap).map(items => calcScore(items));
+    const avgScore   = devScores.length > 0
+      ? Math.round((devScores.reduce((s, v) => s + v, 0) / devScores.length) * 10) / 10
+      : 0;
+
+    return {
+      label,
+      ...resolutionStats(allItems.map(i => i.hours)),
+      score: avgScore,
+    };
+  })
   .filter(e => e.count > 0)
   .sort((a, b) => b.score - a.score);
 }

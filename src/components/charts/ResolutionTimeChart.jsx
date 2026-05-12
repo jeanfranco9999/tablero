@@ -168,12 +168,26 @@ export default function ResolutionTimeChart({ resolutionDev, resolutionArea, loa
 
       {/* Ranking rows — se ocultan con blur */}
       <div className={`transition-all duration-500 ${blurred ? 'blur-md select-none pointer-events-none' : ''}`}>
-      <div className="flex flex-col gap-2">
+
+        {/* Encabezado de columnas — una sola vez */}
+        <div className="flex items-center gap-4 px-5 mb-1">
+          <div className="flex-shrink-0 w-12" />
+          <div className="flex-1" />
+          <div className="flex-shrink-0 flex gap-4 pl-2">
+            {['Score', 'Avg', 'Mín', 'Máx'].map(h => (
+              <div key={h} className="w-10 text-center">
+                <p className={`text-xs font-medium ${dark ? 'text-gray-500' : 'text-gray-400'}`}>{h}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
         {data.map((entry, i) => {
-          const maxScore = Math.max(...data.map(d => d.score ?? 0), 1);
-          const pct = Math.round(((entry.score ?? 0) / maxScore) * 100);
-          const isTop = i < 3;
-          const color = isTop ? MEDAL[i] : '#60A5FA';
+          const maxLog = Math.log(Math.max(...data.map(d => d.score ?? 0), 1) + 1);
+          const pct    = Math.round((Math.log((entry.score ?? 0) + 1) / maxLog) * 100);
+          const isTop  = i < 3;
+          const color  = isTop ? MEDAL[i] : '#60A5FA';
 
           return (
             <div key={entry.label}
@@ -202,7 +216,7 @@ export default function ResolutionTimeChart({ resolutionDev, resolutionArea, loa
                     </span>
                   </div>
 
-                  {/* Barra */}
+                  {/* Barra — escala logarítmica para evitar disparidad visual */}
                   <div className={`relative h-5 rounded-full overflow-hidden ${dark ? 'bg-gray-700' : 'bg-gray-100'}`}>
                     <div
                       className="h-full rounded-full flex items-center justify-end pr-2 transition-all duration-700"
@@ -213,29 +227,30 @@ export default function ResolutionTimeChart({ resolutionDev, resolutionArea, loa
                       )}
                     </div>
                     {pct < 20 && (
-                      <span className={`absolute left-[calc(${Math.max(pct,6)}%+6px)] top-1/2 -translate-y-1/2 text-xs font-bold ${dark ? 'text-gray-300' : 'text-gray-600'}`}>
+                      <span className={`absolute left-[calc(${Math.max(pct,6)}%+6px)] top-1/2 -translate-y-1/2 text-xs font-bold
+                        ${dark ? 'text-gray-300' : 'text-gray-600'}`}>
                         {fmtHours(entry.avg)}
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Stats */}
+                {/* Valores — sin etiquetas repetidas */}
                 <div className="flex-shrink-0 flex gap-4 items-center pl-2">
-                  <Stat label="Score" value={entry.score ?? '—'} color="text-blue-400" dark={dark} />
-                  <Stat label="Avg" value={fmtHours(entry.avg)} color={dark ? 'text-gray-300' : 'text-gray-600'} dark={dark} />
-                  <Stat label="Mín" value={fmtHours(entry.min)} color="text-green-500" dark={dark} />
-                  <Stat label="Máx" value={fmtHours(entry.max)} color="text-orange-400" dark={dark} />
+                  <StatVal value={entry.score ?? '—'} color="text-blue-400" />
+                  <StatVal value={fmtHours(entry.avg)} color={dark ? 'text-gray-300' : 'text-gray-600'} />
+                  <StatVal value={fmtHours(entry.min)} color="text-green-500" />
+                  <StatVal value={fmtHours(entry.max)} color="text-orange-400" />
                 </div>
               </div>
             </div>
           );
         })}
-      </div>
+        </div>
 
       {/* Leyenda */}
       <div className={`text-xs ${dark ? 'text-gray-500' : 'text-gray-400'}`}>
-        Score = Σ(peso_severidad × puntos_esfuerzo) / horas · Mayor score = mejor posición
+        Score = promedio(peso_severidad × puntos_esfuerzo / horas) por bug · Mayor score = mejor posición
         <span className="ml-3">Critical×4 · High×3 · Medium×2 · Low×1</span>
       </div>
       </div>
@@ -243,10 +258,9 @@ export default function ResolutionTimeChart({ resolutionDev, resolutionArea, loa
   );
 }
 
-function Stat({ label, value, color, dark }) {
+function StatVal({ value, color }) {
   return (
-    <div className="text-center">
-      <p className={`text-xs ${dark ? 'text-gray-500' : 'text-gray-400'}`}>{label}</p>
+    <div className="w-10 text-center">
       <p className={`text-sm font-bold ${color}`}>{value}</p>
     </div>
   );
