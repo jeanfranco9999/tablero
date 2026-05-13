@@ -71,8 +71,9 @@ function calcScore(items) {
 }
 
 // Agrupa bugs por desarrollador y calcula estadísticas + score de eficiencia
+// Recibe TODOS los bugs del wave; distingue total asignado vs resueltos (con fecha de cierre)
 export function resolutionByDeveloper(bugs) {
-  const devMap = {};
+  const devMap = {}; // dev → { total: n, items: [{hours, severity, devTime}] }
   for (const bug of bugs) {
     const assignedTo = bug.fields['System.AssignedTo']?.displayName || 'Sin asignar';
     const created  = bug.fields['System.CreatedDate'];
@@ -81,23 +82,25 @@ export function resolutionByDeveloper(bugs) {
     const severity = bug.fields['Microsoft.VSTS.Common.Severity'];
     const devTime  = bug.fields['Custom.Pointsforbugfixedinstory'] ?? 0;
 
-    if (!devMap[assignedTo]) devMap[assignedTo] = [];
-    devMap[assignedTo].push({ hours, severity, devTime });
+    if (!devMap[assignedTo]) devMap[assignedTo] = { total: 0, items: [] };
+    devMap[assignedTo].total += 1;
+    devMap[assignedTo].items.push({ hours, severity, devTime });
   }
 
-  return Object.entries(devMap).map(([dev, items]) => ({
+  return Object.entries(devMap).map(([dev, { total, items }]) => ({
     label: dev,
-    ...resolutionStats(items.map(i => i.hours)),
+    total,                                    // bugs asignados (todos)
+    ...resolutionStats(items.map(i => i.hours)), // count = resueltos con fecha
     score: calcScore(items),
   }))
   .filter(e => e.count > 0)
-  .sort((a, b) => b.score - a.score); // mayor score = mejor = #1
+  .sort((a, b) => b.score - a.score);
 }
 
 // Agrupa bugs por area path y calcula estadísticas + score de eficiencia
-// Score del producto = promedio de los scores individuales de cada desarrollador en ese producto
+// Recibe TODOS los bugs del wave; distingue total asignado vs resueltos
 export function resolutionByAreaPath(bugs) {
-  const areaMap = {};
+  const areaMap = {}; // area → { total: n, devMap: {dev: [items]} }
   for (const bug of bugs) {
     const area    = bug.fields['System.AreaPath'] || 'Sin área';
     const label   = area.split('\\').pop();
@@ -108,20 +111,22 @@ export function resolutionByAreaPath(bugs) {
     const severity = bug.fields['Microsoft.VSTS.Common.Severity'];
     const devTime  = bug.fields['Custom.Pointsforbugfixedinstory'] ?? 0;
 
-    if (!areaMap[label]) areaMap[label] = {};
-    if (!areaMap[label][dev]) areaMap[label][dev] = [];
-    areaMap[label][dev].push({ hours, severity, devTime });
+    if (!areaMap[label]) areaMap[label] = { total: 0, devMap: {} };
+    areaMap[label].total += 1;
+    if (!areaMap[label].devMap[dev]) areaMap[label].devMap[dev] = [];
+    areaMap[label].devMap[dev].push({ hours, severity, devTime });
   }
 
-  return Object.entries(areaMap).map(([label, devMap]) => {
-    const allItems   = Object.values(devMap).flat();
-    const devScores  = Object.values(devMap).map(items => calcScore(items));
-    const avgScore   = devScores.length > 0
+  return Object.entries(areaMap).map(([label, { total, devMap }]) => {
+    const allItems  = Object.values(devMap).flat();
+    const devScores = Object.values(devMap).map(items => calcScore(items));
+    const avgScore  = devScores.length > 0
       ? Math.round((devScores.reduce((s, v) => s + v, 0) / devScores.length) * 10) / 10
       : 0;
 
     return {
       label,
+      total,
       ...resolutionStats(allItems.map(i => i.hours)),
       score: avgScore,
     };

@@ -287,7 +287,90 @@ export async function getTestCasesByIteration(iterationPaths, dateRange = null) 
     ${dateFilter}
     ORDER BY [System.AreaPath]`;
 
-  return queryWorkItems(wiql, 'System.Id,System.State,System.AreaPath,System.IterationPath');
+  return queryWorkItems(wiql, 'System.Id,System.Title,System.State,System.AreaPath,System.IterationPath,System.Parent');
+}
+
+export async function fetchWorkItemTitles(ids) {
+  if (!ids || ids.length === 0) return {};
+  const items = await fetchWorkItemDetails(ids, 'System.Id,System.Title,System.WorkItemType');
+  const result = {};
+  for (const item of items) {
+    result[item.id] = {
+      title: item.fields['System.Title'] || `#${item.id}`,
+      type: item.fields['System.WorkItemType'] || 'Work Item',
+    };
+  }
+  return result;
+}
+
+// Devuelve { tcId: parentId } usando System.Parent si existe,
+// o la relación Hierarchy-Reverse como fallback.
+// Prioridad para elegir el parent cuando hay varios candidatos.
+// Menor número = más prioritario. Bug tiene la menor prioridad.
+const PARENT_TYPE_PRIORITY = { Task: 0, 'User Story': 1, Feature: 2, Epic: 3, Bug: 99 };
+const PARENT_REL_TYPES = new Set([
+  'System.LinkTypes.Hierarchy-Reverse',
+  'Microsoft.VSTS.Common.TestedBy-Forward',
+  'Microsoft.VSTS.Common.TestedBy-Reverse',
+]);
+
+export async function fetchTestCaseParents(testCaseIds) {
+  if (!testCaseIds || testCaseIds.length === 0) return {};
+  const chunks = chunkArray(testCaseIds, 200);
+  let all = [];
+  for (const chunk of chunks) {
+    const { data } = await getClient().get(
+      `/_apis/wit/workitems?ids=${chunk.join(',')}&$expand=Relations&api-version=7.0`
+    );
+    all = all.concat(data.value || []);
+  }
+
+  // Paso 1: recopilar TODOS los IDs candidatos por test case
+  const tcCandidates = {}; // tcId → Set<relatedId>
+  const allCandidateIds = new Set();
+
+  for (const item of all) {
+    const fieldParent = item.fields?.['System.Parent'];
+    if (fieldParent) {
+      // System.Parent ya es jerarquía directa — no necesita desempate
+      tcCandidates[item.id] = new Set([fieldParent]);
+      allCandidateIds.add(fieldParent);
+      continue;
+    }
+    const ids = new Set();
+    for (const rel of item.relations || []) {
+      if (!PARENT_REL_TYPES.has(rel.rel)) continue;
+      const m = rel.url.match(/workitems\/(\d+)/i);
+      if (m) { ids.add(parseInt(m[1])); allCandidateIds.add(parseInt(m[1])); }
+    }
+    if (ids.size > 0) tcCandidates[item.id] = ids;
+  }
+
+  if (allCandidateIds.size === 0) return {};
+
+  // Paso 2: obtener el tipo de cada candidato en una sola llamada
+  const typeItems = await fetchWorkItemDetails(
+    [...allCandidateIds],
+    'System.Id,System.WorkItemType'
+  );
+  const typeMap = {}; // id → WorkItemType
+  for (const wi of typeItems) {
+    typeMap[wi.id] = wi.fields?.['System.WorkItemType'] || '';
+  }
+
+  // Paso 3: por cada test case, elegir el candidato con mayor prioridad (no Bug)
+  const tcParentMap = {};
+  for (const [tcIdStr, candidates] of Object.entries(tcCandidates)) {
+    const tcId = parseInt(tcIdStr);
+    const best = [...candidates].reduce((a, b) => {
+      const pa = PARENT_TYPE_PRIORITY[typeMap[a]] ?? 50;
+      const pb = PARENT_TYPE_PRIORITY[typeMap[b]] ?? 50;
+      return pa <= pb ? a : b;
+    });
+    tcParentMap[tcId] = best;
+  }
+
+  return tcParentMap;
 }
 
 // Agrupa test cases por producto (área) y estado

@@ -90,7 +90,7 @@ export default function App() {
   const {
     loading, error, lastUpdated,
     iterations, selectedIterations, previousWaveLabel,
-    testResultsByArea, currentBugs, previousBugs,
+    testResultsByArea, testCases, currentBugs, previousBugs,
     recurrentBugs, waveTimeline, resolutionDev, resolutionArea,
   } = state;
 
@@ -117,6 +117,13 @@ export default function App() {
       Object.entries(testResultsByArea).filter(([p]) => selectedProducts.includes(p))
     );
   }, [testResultsByArea, selectedProducts]);
+
+  const filteredTestCases = useMemo(() => {
+    if (selectedProducts.length === 0) return testCases;
+    return testCases.filter(
+      tc => selectedProducts.includes(extractProduct(tc.fields['System.AreaPath']))
+    );
+  }, [testCases, selectedProducts]);
 
   const filteredCurrentBugs = useMemo(() => {
     if (selectedProducts.length === 0) return currentBugs;
@@ -322,8 +329,11 @@ export default function App() {
               subtitle={`Test cases por estado — ${waveLabel}`}>
               <TestSummaryChart
                 testResultsByArea={filteredTestResultsByArea}
+                testCases={filteredTestCases}
                 loading={loading}
                 dark={dark}
+                organization={config.organization}
+                project={config.project}
               />
             </Card>
 
@@ -333,8 +343,11 @@ export default function App() {
               subtitle={`Desglose por área — ${waveLabel}`}>
               <TestByProductChart
                 testResultsByArea={filteredTestResultsByArea}
+                testCases={filteredTestCases}
                 loading={loading}
                 dark={dark}
+                organization={config.organization}
+                project={config.project}
               />
             </Card>
 

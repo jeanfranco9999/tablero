@@ -212,7 +212,12 @@ export default function ResolutionTimeChart({ resolutionDev, resolutionArea, loa
                       {entry.label}
                     </p>
                     <span className={`text-xs ml-2 flex-shrink-0 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
-                      {entry.count} {entry.count === 1 ? 'bug' : 'bugs'}
+                      {entry.total ?? entry.count} bugs
+                      {entry.total != null && entry.total !== entry.count && (
+                        <span className={`ml-1 ${dark ? 'text-gray-500' : 'text-gray-400'}`}>
+                          ({entry.count} resueltos)
+                        </span>
+                      )}
                     </span>
                   </div>
 

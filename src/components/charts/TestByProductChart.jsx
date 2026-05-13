@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { Bar } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -8,26 +9,30 @@ import {
   Legend,
 } from 'chart.js';
 import { TEST_STATUS_COLORS } from '../../config';
+import { extractProduct } from '../../services/azureApi';
 import { InlineLoader } from '../ui/Loader';
+import TestListPopup from '../ui/TestListPopup';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 const STATUS_ORDER = ['Passed', 'In Progress', 'Approved', 'Designed', 'Blocked', 'Failed', 'Not Applicable', 'Not Run'];
 
-export default function TestByProductChart({ testResultsByArea, loading, dark }) {
+export default function TestByProductChart({
+  testResultsByArea, testCases = [], loading, dark, organization, project,
+}) {
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => { setSelected(null); }, [testResultsByArea]);
+
   if (loading) return <InlineLoader dark={dark} />;
 
   const areas = Object.keys(testResultsByArea);
-  if (areas.length === 0) {
-    return <EmptyState dark={dark} />;
-  }
+  if (areas.length === 0) return <EmptyState dark={dark} />;
 
-  // Recopila todos los estados presentes
   const allStatuses = [...new Set(
     Object.values(testResultsByArea).flatMap(a => Object.keys(a))
   )].sort((a, b) => STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b));
 
-  // Labels más cortos (último segmento del area path)
   const labels = areas.map(a => a.split('\\').pop());
 
   const datasets = allStatuses.map(status => ({
@@ -38,10 +43,24 @@ export default function TestByProductChart({ testResultsByArea, loading, dark })
     borderSkipped: false,
   }));
 
+  const handleClick = (_, elements) => {
+    if (!elements.length) { setSelected(null); return; }
+    const { datasetIndex, index } = elements[0];
+    const product = areas[index];
+    const status = allStatuses[datasetIndex];
+    setSelected(prev =>
+      prev?.product === product && prev?.status === status ? null : { product, status }
+    );
+  };
+
   const options = {
     responsive: true,
     maintainAspectRatio: false,
     indexAxis: 'y',
+    onClick: handleClick,
+    onHover: (event, elements) => {
+      event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+    },
     scales: {
       x: {
         stacked: true,
@@ -57,25 +76,44 @@ export default function TestByProductChart({ testResultsByArea, loading, dark })
     plugins: {
       legend: {
         position: 'top',
-        labels: {
-          color: dark ? '#e5e7eb' : '#374151',
-          font: { size: 12 },
-          padding: 12,
-        },
+        labels: { color: dark ? '#e5e7eb' : '#374151', font: { size: 12 }, padding: 12 },
       },
       tooltip: {
         callbacks: {
           label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.x}`,
+          footer: () => 'Clic para ver detalle',
         },
       },
     },
   };
 
+  const selectedTests = selected
+    ? testCases.filter(tc => {
+        const area = extractProduct(tc.fields['System.AreaPath'] || '');
+        const state = tc.fields['System.State'] || 'Sin estado';
+        return area === selected.product && state === selected.status;
+      })
+    : [];
+
   const height = Math.max(300, areas.length * 52);
 
   return (
-    <div style={{ height }}>
-      <Bar data={{ labels, datasets }} options={options} />
+    <div>
+      <div style={{ height }}>
+        <Bar data={{ labels, datasets }} options={options} />
+      </div>
+
+      {selected && selectedTests.length > 0 && (
+        <TestListPopup
+          tests={selectedTests}
+          status={selected.status}
+          product={selected.product}
+          dark={dark}
+          organization={organization}
+          project={project}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }

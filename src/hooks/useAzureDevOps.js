@@ -24,6 +24,7 @@ const initialState = {
   waveTimeline: [],
   resolutionDev: [],
   resolutionArea: [],
+  testCases: [],
 };
 
 export function useAzureDevOps() {
@@ -123,6 +124,7 @@ export function useAzureDevOps() {
       // 3. Test cases — una sola query IN con todos los paths (igual que Azure DevOps)
       const mergedTestCases = await getTestCasesByIteration(queryPaths, dr);
       const testResultsByArea = groupTestCasesByProductAndState(mergedTestCases);
+      const testCases = mergedTestCases;
 
       console.log('[QA] Test cases total:', mergedTestCases.length);
 
@@ -231,12 +233,6 @@ const currentBugs = bugsRaw.map(b => {
         recurrentBugs = analyzeRecurrence(bugsByWave);
       }
 
-      // 7. Tiempo de resolución — usa ResolvedDate (dev terminó) o ClosedDate como fallback
-      const closedBugs = currentBugs.filter(
-        b => b.fields['Microsoft.VSTS.Common.ResolvedDate']
-          || b.fields['Microsoft.VSTS.Common.ClosedDate']
-      );
-
       setState({
         loading: false,
         error: null,
@@ -249,8 +245,10 @@ const currentBugs = bugsRaw.map(b => {
         previousBugs,
         recurrentBugs,
         waveTimeline,
-        resolutionDev: resolutionByDeveloper(closedBugs),
-        resolutionArea: resolutionByAreaPath(closedBugs),
+        // Pasa todos los bugs; resolutionBy* separa internamente resueltos vs abiertos
+        resolutionDev: resolutionByDeveloper(currentBugs),
+        resolutionArea: resolutionByAreaPath(currentBugs),
+        testCases,
       });
 
     } catch (err) {

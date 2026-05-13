@@ -61,19 +61,21 @@ export default function DetectionRateChart({ testResultsByArea, bugs, loading, d
                   </div>
 
                   <div className={`relative h-5 rounded-full overflow-hidden ${dark ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                    <div
-                      className="h-full rounded-full flex items-center justify-end pr-2 transition-all duration-700"
-                      style={{ width: `${Math.max(barPct, 8)}%`, backgroundColor: color }}
-                    >
-                      {barPct >= 25 && (
-                        <span className="text-white text-xs font-bold">{ratePct}%</span>
-                      )}
-                    </div>
-                    {barPct < 25 && (
+                    {rate > 0 && (
+                      <div
+                        className="h-full rounded-full flex items-center justify-end pr-2 transition-all duration-700"
+                        style={{ width: `${Math.max(barPct, 8)}%`, backgroundColor: color }}
+                      >
+                        {barPct >= 25 && (
+                          <span className="text-white text-xs font-bold">{ratePct}%</span>
+                        )}
+                      </div>
+                    )}
+                    {(rate === 0 || barPct < 25) && (
                       <span
                         className={`absolute top-1/2 -translate-y-1/2 text-xs font-bold
                           ${dark ? 'text-gray-300' : 'text-gray-600'}`}
-                        style={{ left: `calc(${Math.max(barPct, 8)}% + 6px)` }}
+                        style={{ left: rate === 0 ? '6px' : `calc(${Math.max(barPct, 8)}% + 6px)` }}
                       >
                         {ratePct}%
                       </span>
