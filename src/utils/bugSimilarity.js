@@ -17,10 +17,11 @@ function jaccardSimilarity(setA, setB) {
   return intersection.size / union.size;
 }
 
-// Extrae el prefijo si el título sigue la convención "Producto Componente - descripción"
-// Ejemplo: "HORUS Timeline - Estados incorrectos" → "HORUS Timeline"
+// Extrae el prefijo usando el ÚLTIMO " - " como separador.
+// "HORUS CCW - El modal no cierra"             → "HORUS CCW"
+// "chatbot - productos y stock - No coincide"  → "chatbot - productos y stock"
 function extractPrefix(title) {
-  const idx = title.indexOf(' - ');
+  const idx = title.lastIndexOf(' - ');
   if (idx > 2) return title.slice(0, idx).trim();
   return null;
 }
@@ -85,7 +86,7 @@ export function analyzeRecurrence(bugsByWave) {
         const w = bug._wave || 'Desconocido';
         waveCounts[w] = (waveCounts[w] || 0) + 1;
         if (!waveIds[w]) waveIds[w] = [];
-        waveIds[w].push(bug.id);
+        waveIds[w].push({ id: bug.id, title: bug.fields['System.Title'] || '' });
       }
       const rawLabel = g.prefix ?? g.representative;
       const shortLabel = rawLabel.length > 60 ? rawLabel.slice(0, 57) + '...' : rawLabel;

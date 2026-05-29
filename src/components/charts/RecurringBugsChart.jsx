@@ -187,19 +187,31 @@ function WaveDetail({ summary, role, roleColor, colorMap, dark, azureUrl }) {
   );
 }
 
+function extractDetail(title) {
+  const idx = title.lastIndexOf(' - ');
+  return idx > 2 ? title.slice(idx + 3).trim() : title;
+}
+
 function BugRow({ bug, wave, color, azureUrl, dark }) {
+  const [expanded, setExpanded] = useState(false);
   const count   = bug.waveCounts[wave] || 0;
-  const ids     = bug.waveIds?.[wave] || [];
-  const firstId = ids[0];
+  const items   = bug.waveIds?.[wave] || [];
+  const hasMany = items.length > 1;
+  const first   = items[0];
 
   const rowStyle = color
     ? { backgroundColor: color.light, border: `1px solid ${color.border}` }
     : {};
 
-  const content = (
-    <div className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs
-      ${!color ? (dark ? 'bg-gray-700/50 border border-gray-600' : 'bg-white border border-gray-100') : ''}`}
-      style={rowStyle}>
+  const header = (
+    <div
+      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs
+        ${hasMany ? 'cursor-pointer' : ''}
+        ${!color ? (dark ? 'bg-gray-700/50 border border-gray-600' : 'bg-white border border-gray-100') : ''}
+        ${hasMany ? (dark ? 'hover:bg-gray-600/60' : 'hover:bg-gray-100/80') : ''}`}
+      style={rowStyle}
+      onClick={hasMany ? (e) => { e.preventDefault(); setExpanded(v => !v); } : undefined}
+    >
       <div className="flex items-start gap-2 flex-1">
         {color && (
           <span className="mt-0.5 w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color.bg }} />
@@ -213,17 +225,44 @@ function BugRow({ bug, wave, color, azureUrl, dark }) {
         {count > 1 && (
           <span className={`font-bold ${dark ? 'text-white' : 'text-gray-900'}`}>×{count}</span>
         )}
-        {firstId && (
-          <span className="text-xs opacity-50">#{firstId}</span>
+        {!hasMany && first && (
+          <span className="text-xs opacity-50">#{first.id}</span>
+        )}
+        {hasMany && (
+          <span className={`text-xs opacity-60 select-none ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+            {expanded ? '▲' : '▼'}
+          </span>
         )}
       </div>
     </div>
   );
 
-  return firstId
-    ? <a href={azureUrl(firstId)} target="_blank" rel="noopener noreferrer"
-        className="block hover:opacity-75 transition-opacity">{content}</a>
-    : content;
+  return (
+    <div>
+      {!hasMany && first
+        ? <a href={azureUrl(first.id)} target="_blank" rel="noopener noreferrer"
+            className="block hover:opacity-75 transition-opacity">{header}</a>
+        : header
+      }
+      {hasMany && expanded && (
+        <div className={`mt-1 ml-4 space-y-1 border-l-2 pl-3
+          ${dark ? 'border-gray-600' : 'border-gray-200'}`}>
+          {items.map(item => (
+            <a key={item.id} href={azureUrl(item.id)} target="_blank" rel="noopener noreferrer"
+              className={`flex items-start gap-2 px-2 py-1.5 rounded text-xs transition-opacity hover:opacity-75
+                ${dark ? 'hover:bg-gray-700/40' : 'hover:bg-gray-100'}`}>
+              <span className={`shrink-0 mt-0.5 opacity-50 ${dark ? 'text-gray-400' : 'text-gray-500'}`}>
+                #{item.id}
+              </span>
+              <span className={`break-words ${dark ? 'text-gray-300' : 'text-gray-700'}`}>
+                {extractDetail(item.title)}
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function NoDateRange({ dark }) {

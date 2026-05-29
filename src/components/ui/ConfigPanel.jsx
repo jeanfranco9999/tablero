@@ -136,7 +136,7 @@ export default function ConfigPanel({ onSave, onClose, dark }) {
           </button>
           <button
             onClick={handleSave}
-            disabled={!form.organization || !form.project || !form.pat || !form.currentWave}
+            disabled={!form.organization || !form.project || !form.pat}
             className="flex-1 py-2.5 rounded-lg font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Guardar y conectar
