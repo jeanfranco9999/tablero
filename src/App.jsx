@@ -371,6 +371,8 @@ export default function App() {
                 bugs={filteredCurrentBugs}
                 loading={loading}
                 dark={dark}
+                organization={config.organization}
+                project={config.project}
               />
             </Card>
 
